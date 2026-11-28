@@ -9,8 +9,13 @@
 #     `url :stable` is untouched; the formula never gets the file:// URL
 #   - nothing newer (or only older) prints "unchanged" and edits nothing
 #   - an explicit version is used as given, keeping the tag's `v` style
-#   - a missing asset, a bad version, a url without its sha256, and urls on two
-#     tags all fail without editing the formula
+#   - a formula with a `version` line follows the VERSION= inside its file, not
+#     the tag: the same file in a newer release edits nothing; a new VERSION
+#     moves url, version and sha256 and drops `revision`; a changed file with
+#     the same VERSION moves url and sha256 and adds or raises `revision`
+#   - a missing asset, a bad version, a url without its sha256, urls on two
+#     tags, and (with a `version` line) a file without VERSION=, an older
+#     VERSION or two urls all fail without editing the formula
 
 set -euo pipefail
 
@@ -118,6 +123,76 @@ refuse() {  # <why> <formula> [<version>]
     "$BUMP" "$f" "$@" >/dev/null 2>&1 && fail "$why: accepted"
     cmp -s "$f" "$T/orig.rb" || fail "$why: formula edited"
 }
+
+# ---- a file with its own version (like codingbooth's booth wrapper) ----
+wrapper() {  # <tag> <file content>: one release of o/own, listed as stable
+    mkdir -p "$T/dl/o/own/releases/download/$1"
+    printf '%s\n' "$2" > "$T/dl/o/own/releases/download/$1/wrap"
+    OWN_TAGS+=("$1")
+    local json="" t
+    for t in "${OWN_TAGS[@]}"; do json+="{\"tag_name\":\"$t\",\"draft\":false,\"prerelease\":false},"; done
+    releases_json o/own "[${json%,}]"
+}
+OWN_TAGS=()
+OWN="$T/own.rb"
+write_own() {  # <tag> <version> <sha256> [<revision>]
+    {
+        echo 'class Own < Formula'
+        echo "  url \"https://github.com/o/own/releases/download/$1/wrap\""
+        echo "  version \"$2\""
+        echo "  sha256 \"$3\""
+        echo '  license "MIT"'
+        [[ -z "${4:-}" ]] || echo "  revision $4"
+        echo '  version_scheme 1'
+        echo 'end'
+    } > "$OWN"
+}
+own_is() {  # <why> <tag> <version> <revision or ""> : url, version, sha256, revision
+    grep -qx "  url \"https://github.com/o/own/releases/download/$2/wrap\"" "$OWN" || fail "$1: url: $(cat "$OWN")"
+    grep -qx "  version \"$3\"" "$OWN" || fail "$1: version: $(cat "$OWN")"
+    grep -qx "  sha256 \"$(sha o/own "$2" wrap)\"" "$OWN" || fail "$1: sha256: $(cat "$OWN")"
+    if [[ -n "$4" ]]; then
+        grep -A1 -x '  license "MIT"' "$OWN" | grep -qx "  revision $4" || fail "$1: revision $4 after license: $(cat "$OWN")"
+    else
+        grep -q revision "$OWN" && fail "$1: revision left behind: $(cat "$OWN")"
+    fi
+    return 0
+}
+wrapper 5.0.0 $'#!/bin/sh\nVERSION=0.3.0'
+wrapper 5.1.0 $'#!/bin/sh\nVERSION=0.3.0'            # the same file again
+
+write_own 5.0.0 0.3.0 "$(sha o/own 5.0.0 wrap)"; cp "$OWN" "$T/orig.rb"
+out=$("$BUMP" "$OWN")
+[[ "$(tail -n 1 <<<"$out")" == "unchanged 0.3.0" ]] || fail "own: same file in a newer release: $out"
+cmp -s "$OWN" "$T/orig.rb" || fail "own: same file in a newer release edited the formula"
+
+wrapper 5.2.0 $'#!/bin/sh\n# fixed\nVERSION=0.3.0'   # changed, VERSION not bumped
+out=$("$BUMP" "$OWN")
+[[ "$(tail -n 1 <<<"$out")" == "changed 0.3.0_1" ]] || fail "own: changed file, same VERSION: $out"
+own_is "own: first revision" 5.2.0 0.3.0 1
+
+wrapper 5.3.0 $'#!/bin/sh\n# fixed twice\nVERSION=0.3.0'
+out=$("$BUMP" "$OWN")
+[[ "$(tail -n 1 <<<"$out")" == "changed 0.3.0_2" ]] || fail "own: changed again: $out"
+own_is "own: second revision" 5.3.0 0.3.0 2
+out=$("$BUMP" "$OWN")
+[[ "$(tail -n 1 <<<"$out")" == "unchanged 0.3.0_2" ]] || fail "own: rerun: $out"
+
+wrapper 5.4.0 $'#!/bin/sh\nVERSION=0.4.0'
+out=$("$BUMP" "$OWN")
+[[ "$(tail -n 1 <<<"$out")" == "changed 0.4.0" ]] || fail "own: new VERSION: $out"
+own_is "own: new VERSION drops the revision" 5.4.0 0.4.0 ""
+
+"$BUMP" "$OWN" 5.0.0 >/dev/null || fail "own: explicit release refused"
+own_is "own: explicit release takes that file's VERSION" 5.0.0 0.3.0 ""
+
+wrapper 5.5.0 $'#!/bin/sh\nVERSION=0.2.0'
+write_own 5.4.0 0.4.0 "$(sha o/own 5.4.0 wrap)"
+refuse "file older than the formula" "$OWN"
+wrapper 5.6.0 $'#!/bin/sh\necho no version here'
+refuse "file without VERSION="       "$OWN"
+printf '  url "https://github.com/o/own/releases/download/5.4.0/other"\n  sha256 "%s"\n' "$OLD_SHA" >> "$OWN"
+refuse "version line with two urls"  "$OWN"
 rm "$T/dl/o/multi/releases/download/v0.10.0/app-linux-arm64"
 refuse "one asset missing"   "$MULTI"
 write_one 1.2.0
@@ -129,4 +204,4 @@ write_one 1.2.0
 printf '  url "https://github.com/o/one/releases/download/1.10.0/tool"\n  sha256 "%s"\n' "$OLD_SHA" >> "$ONE"
 refuse "urls on two tags"    "$ONE"
 
-echo "✅ bump-formula picks the newest stable release and rewrites every url/sha256 pair"
+echo "✅ bump-formula picks the newest stable release, rewrites every url/sha256 pair, and follows a file's own VERSION"

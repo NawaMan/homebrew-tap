@@ -20,5 +20,13 @@ It moves every formula to its project's newest stable release, then audits,
 installs and tests the bumped ones on Linux, and pushes one commit per formula.
 Tick `dry_run` to see the bump without pushing. Nothing newer = nothing pushed.
 
+`codingbooth` is the exception to "newest release": it installs only the `booth`
+wrapper, and its version is the wrapper's own (`CodingBooth Wrapper:` in
+`booth version`), not CodingBooth's. The wrapper downloads the CodingBooth binary
+each project pins, so brew never picks that version. Most CodingBooth releases
+ship the same wrapper again, and those leave the formula alone; it moves only
+when the wrapper file changed (a changed file with the same wrapper version gets
+a `revision`).
+
 By hand: `bin/bump-formula.sh Formula/<name>.rb [<X.Y.Z>]`.
 Test the script: `tests/test-bump-formula.sh`.

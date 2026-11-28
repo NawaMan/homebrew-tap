@@ -1,6 +1,8 @@
 # Points every formula in Formula/ at the newest stable release of its project
 # (bin/bump-formula.sh), proves each bumped one with brew audit/style/install/test
 # on Linux, and pushes one commit per bumped formula. Nothing newer = no commit.
+# codingbooth follows its `booth` wrapper's own version, so a CodingBooth release
+# that ships the same wrapper again is "nothing newer" too.
 #
 # Triggers on: manual dispatch only — run it by hand after a release of
 # CodingBooth, EnvFolio or MarkDownViewer. dry_run does everything but the push.
