@@ -9,9 +9,9 @@
 class Codingbooth < Formula
   desc "Reproducible, containerized dev environments for any project"
   homepage "https://codingbooth.io"
-  url "https://github.com/NawaMan/CodingBooth/releases/download/0.83.0/booth"
-  version "0.17.0"
-  sha256 "4f94764bce137f890b78a2b03079280d652edf49caf0d6a2bac67dee201e4ae8"
+  url "https://github.com/NawaMan/CodingBooth/releases/download/0.84.0/booth"
+  version "1.0.0"
+  sha256 "eaa60636c3fefb184906305c4bdd983322e1eac6705dd712e1d2415a5f2f23b1"
   license "Apache-2.0"
   # The version used to be CodingBooth's (0.83.0); the wrapper's (0.17.0) is lower.
   version_scheme 1
