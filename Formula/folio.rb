@@ -1,8 +1,8 @@
 class Folio < Formula
   desc "Store texts and secrets on pass and load them as environment variables"
   homepage "https://github.com/NawaMan/EnvFolio"
-  url "https://github.com/NawaMan/EnvFolio/releases/download/v2.2.0/folio"
-  sha256 "57fc806c723fbbeb8e175d9ad0472404e1d46d409815157373e447092b026fea"
+  url "https://github.com/NawaMan/EnvFolio/releases/download/v2.3.0/folio"
+  sha256 "13f11b95d591b0bd713aed85e35134e62ed600dce87d3e4fcfdfa6344c02e562"
   license "MIT"
 
   livecheck do
